@@ -14,36 +14,33 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Unzip project
-        run: unzip -o shooters-glass.zip -d work
-
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
 
-      - name: Join APK parts
+      # ملف واحد للحالتين: أجزاء أصلية (تُعدَّل وتُوقَّع) أو أجزاء جاهزة (تُجمَع فقط)
+      - name: Build
         run: |
-          cat app.apk.part0 app.apk.part1 > original.apk
-          echo "db5badcfa318f4dd4cacf86310ccbd5bc42977affa4016247d407a1bdfff1e8e  original.apk" | sha256sum -c
-
-      - name: Download apktool
-        run: curl -fL -o apktool.jar https://github.com/iBotPeaches/Apktool/releases/download/v2.9.3/apktool_2.9.3.jar
-
-      - name: Decode, patch, rebuild
-        run: |
-          java -jar apktool.jar d -s original.apk -o src
-          python3 work/patch.py src
-          java -jar apktool.jar b src -o unsigned.apk
-
-      - name: Align and sign
-        run: |
-          BT=$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -1)
-          $BT/zipalign -p -f 4 unsigned.apk aligned.apk
-          $BT/apksigner sign --ks work/sign.jks --ks-pass pass:shooters123 --out SHOOTERS_PLAYER_glass.apk aligned.apk
-          $BT/apksigner verify SHOOTERS_PLAYER_glass.apk
+          cat app.apk.part0 app.apk.part1 > input.apk
+          H=$(sha256sum input.apk | cut -d' ' -f1)
+          if [ "$H" = "e98b7c22d0336224dbf40aa655638478acb134ed0d95a4a6f4a39fdca895002c" ]; then
+            cp input.apk DILMI_ODEY_TV.apk
+          elif [ "$H" = "db5badcfa318f4dd4cacf86310ccbd5bc42977affa4016247d407a1bdfff1e8e" ]; then
+            unzip -o shooters-glass.zip -d work
+            curl -fL -o apktool.jar https://github.com/iBotPeaches/Apktool/releases/download/v2.9.3/apktool_2.9.3.jar
+            java -jar apktool.jar d input.apk -o src
+            python3 work/patch.py src
+            java -jar apktool.jar b src -o unsigned.apk
+            BT=$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -1)
+            $BT/zipalign -p -f 4 unsigned.apk aligned.apk
+            $BT/apksigner sign --ks work/sign.jks --ks-pass pass:shooters123 --out DILMI_ODEY_TV.apk aligned.apk
+            $BT/apksigner verify DILMI_ODEY_TV.apk
+          else
+            echo "app.apk.part0/part1 غير معروفة أو ناقصة"; exit 1
+          fi
 
       - uses: actions/upload-artifact@v4
         with:
-          name: SHOOTERS_PLAYER_glass
-          path: SHOOTERS_PLAYER_glass.apk
+          name: DILMI_ODEY_TV
+          path: DILMI_ODEY_TV.apk
