@@ -1,0 +1,49 @@
+name: Build APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Unzip project
+        run: unzip -o shooters-glass.zip -d work
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Join APK parts
+        run: |
+          cat app.apk.part0 app.apk.part1 > original.apk
+          echo "db5badcfa318f4dd4cacf86310ccbd5bc42977affa4016247d407a1bdfff1e8e  original.apk" | sha256sum -c
+
+      - name: Download apktool
+        run: curl -fL -o apktool.jar https://github.com/iBotPeaches/Apktool/releases/download/v2.9.3/apktool_2.9.3.jar
+
+      - name: Decode, patch, rebuild
+        run: |
+          java -jar apktool.jar d -s original.apk -o src
+          python3 work/patch.py src
+          java -jar apktool.jar b src -o unsigned.apk
+
+      - name: Align and sign
+        run: |
+          BT=$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -1)
+          $BT/zipalign -p -f 4 unsigned.apk aligned.apk
+          $BT/apksigner sign --ks work/sign.jks --ks-pass pass:shooters123 --out SHOOTERS_PLAYER_glass.apk aligned.apk
+          $BT/apksigner verify SHOOTERS_PLAYER_glass.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SHOOTERS_PLAYER_glass
+          path: SHOOTERS_PLAYER_glass.apk
